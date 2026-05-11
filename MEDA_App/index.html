@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MEDA Professional Time</title>
+    
+    <!-- 1. PWA & Installation (Manifest and Icons) -->
+    <!-- Ensure these files (manifest.json, sw.js, icon.png) are in the same folder -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="icon" type="image/png" href="icon.png">
+
+    <!-- 2. iOS Specific Configuration -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MEDA">
+
+    <!-- 3. Icon Library -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            /* Desert Minimalist / Quiet Luxury Palette */
+            --bg-color: #f5f2ed;
+            --card-bg: #ffffff;
+            --accent: #d4a373; /* Warm Sand */
+            --text-main: #4a453e;
+            --text-dim: #a8a29a;
+            --shadow: rgba(212, 163, 115, 0.15);
+            --remove: #ff6b6b;
+            
+            /* High Performance Optimization */
+            will-change: transform, opacity;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, system-ui, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            overflow: hidden;
+            
+            /* Safe area handling for notched phones */
+            padding-top: env(safe-area-inset-top);
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 450px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        header {
+            padding: 20px 0;
+            text-align: center;
+        }
+
+        header h1 {
+            font-weight: 600;
+            letter-spacing: 6px;
+            font-size: 1.4rem;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+
+        /* View Management and Common UI */
+        .view-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding-bottom: 20px;
+        }
+
+        .view { display: none; width: 100%; text-align: center; }
+        .view.active { display: block; }
+
+        .big-display {
+            font-size: 5rem;
+            font-weight: 300;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-main);
+            letter-spacing: -2px;
+            margin: 20px 0;
+        }
+
+        /* List Items (World Clock / Lap times) */
+        .list-item {
+            background: var(--card-bg);
+            padding: 18px 20px;
+            border-radius: 20px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 15px var(--shadow);
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Buttons and Inputs */
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        .primary-btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 14px 40px;
+            border-radius: 30px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            box-shadow: 0 6px 20px var(--shadow);
+            cursor: pointer;
+        }
+
+        .secondary-btn {
+            background: var(--card-bg);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 14px 40px;
+            border-radius: 30px;
+            cursor: pointer;
+        }
+
+        /* Bottom Navigation */
+        nav {
+            background: var(--card-bg);
+            display: flex;
+            justify-content: space-around;
+            padding: 15px 0 calc(15px + env(safe-area-inset-bottom)) 0; /* Extra safe area padding for bottom swipe bar */
+            margin: 0 -20px -20px -20px;
+            border-radius: 30px 30px 0 0;
+            box-shadow: 0 -10px 30px var(--shadow);
+            z-index: 10;
+        }
+
+        .nav-item {
+            color: var(--text-dim);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 0.75rem;
+            gap: 5px;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .nav-item.active {
+            color: var(--accent);
+        }
+
+        i { width: 22px; height: 22px; }
+
+        /* Scrollbar Styling for Beige Aesthetic */
+        .view-content::-webkit-scrollbar { width: 5px; }
+        .view-content::-webkit-scrollbar-thumb { background-color: var(--accent); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <header>
+            <h1>MEDA</h1>
+        </header>
+
+        <div class="view-content">
+            <!-- 1. World Clock View -->
+            <div id="world-clock" class="view active">
+                <div class="big-display" id="local-time" style="margin-top:0;">00:00</div>
+                <div style="text-align:center; color: var(--accent); margin-bottom: 25px;" id="local-date">Date</div>
+                
+                <!-- Timezone Selector and Add Button -->
+                <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                    <select id="timezone-selector" style="flex-grow:1; padding: 12px; border-radius:12px; border:1px solid var(--accent); background:var(--card-bg); color:var(--text-main); outline:none;">
+                        <!-- Options populated dynamically in JS -->
+                    </select>
+                    <button class="primary-btn" style="padding: 10px 20px; font-size:0.9rem;" onclick="addClock()">Add</button>
+                </div>
+
+                <div id="clock-list">
+                    <!-- Dynamic clocks are inserted here -->
+                </div>
+            </div>
+
+            <!-- 2. Stopwatch View (Refined Precise Milliseconds) -->
+            <div id="stopwatch" class="view">
+                <div class="big-display" id="sw-display" style="text-align: center;">00:00.00</div>
+                
+                <div id="lap-container" style="max-height: 200px; overflow-y: auto; margin: 10px 0;">
+                    <!-- Laps appear here, newest at top -->
+                </div>
+
+                <div class="btn-group">
+                    <button class="primary-btn" onclick="toggleStopwatch()" id="sw-btn">START</button>
+                    <!-- Lap button shows while running, Reset shows while stopped -->
+                    <button class="secondary-btn" id="sw-lap-btn" onclick="recordLap()" style="display:none;">LAP</button>
+                    <button class="secondary-btn" id="sw-reset-btn" onclick="resetStopwatch()">RESET</button>
+                </div>
+            </div>
+
+            <!-- 3. Timer View (Changeable Inputs) -->
+            <div id="timer" class="view">
+                <!-- Changeable Setup Mode -->
+                <div id="timer-setup" style="text-align: center; margin-top: 50px;">
+                    <div style="display: flex; items-center: center; justify-content: center; gap: 10px;">
+                        <input type="number" id="input-min" value="25" placeholder="MIN" style="width:70px; font-size:3rem; border:none; border-bottom:2px solid var(--accent); background:none; text-align:center; color:var(--text-main);">
+                        <span style="font-size:2rem; color:var(--accent);">:</span>
+                        <input type="number" id="input-sec" value="00" placeholder="SEC" style="width:70px; font-size:3rem; border:none; border-bottom:2px solid var(--accent); background:none; text-align:center; color:var(--text-main);">
+                    </div>
+                    <div style="color:var(--text-dim); margin-top: 10px;">Set Duration</div>
+                </div>
+                
+                <!-- Countdown Running Mode -->
+                <div id="timer-running" style="display: none; text-align: center;">
+                    <div class="big-display" id="tm-display">25:00</div>
+                </div>
+
+                <div class="btn-group">
+                    <button class="primary-btn" onclick="toggleTimer()" id="tm-btn">START</button>
+                    <button class="secondary-btn" onclick="resetTimer()">RESET</button>
+                </div>
+            </div>
+        </div>
+
+        <nav>
+            <div class="nav-item active" onclick="switchView('world-clock', this)"><i data-lucide="globe"></i><span>World</span></div>
+            <div class="nav-item" onclick="switchView('stopwatch', this)"><i data-lucide="timer"></i><span>Stopwatch</span></div>
+            <div class="nav-item" onclick="switchView('timer', this)"><i data-lucide="hourglass"></i><span>Timer</span></div>
+        </nav>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // View Management (Swaps views without reload)
+        function switchView(viewId, el) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+            el.classList.add('active');
+        }
+
+        // ==========================================
+        // I. WORLD CLOCK LOGIC (Dynamic Countries)
+        // ==========================================
+        
+        // Populate the dropdown with official timezones
+        const timezones = Intl.supportedValuesOf('timeZone');
+        const selector = document.getElementById('timezone-selector');
+        timezones.forEach(tz => {
+            let option = document.createElement('option');
+            option.value = tz;
+            option.textContent = tz.replace(/_/g, ' ');
+            selector.appendChild(option);
+        });
+
+        // Load saved clocks or use defaults (London/NY)
+        let activeClocks = JSON.parse(localStorage.getItem('meda-clocks')) || ['Europe/London', 'America/New_York'];
+
+        function addClock() {
+            const tz = selector.value;
+            if (!activeClocks.includes(tz)) {
+                activeClocks.push(tz);
+                saveClocks();
+                renderClocks();
+            }
+        }
+
+        function removeClock(tz) {
+            activeClocks = activeClocks.filter(c => c !== tz);
+            saveClocks();
+            renderClocks();
+        }
+
+        function saveClocks() { localStorage.setItem('meda-clocks', JSON.stringify(activeClocks)); }
+
+        // Core render loop for added world clocks
+        function renderClocks() {
+            const container = document.getElementById('clock-list');
+            container.innerHTML = '';
+            activeClocks.forEach(tz => {
+                const time = new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false });
+                const name = tz.split('/').pop().replace(/_/g, ' ');
+                container.innerHTML += `
+                    <div class="list-item">
+                        <div>
+                            <div style="font-weight:600">${name}</div>
+                            <div style="font-size:0.8rem; color:var(--text-dim)">${tz.split('/')[0]}</div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:15px;">
+                            <span style="font-weight:300; font-size:1.2rem; font-variant-numeric:tabular-nums;">${time}</span>
+                            <button style="color:var(--remove); cursor:pointer; border:none; background:none;" onclick="removeClock('${tz}')"><i data-lucide="x-circle" style="width:18px"></i></button>
+                        </div>
+                    </div>
+                `;
+            });
+            lucide.createIcons(); // Re-render newly added remove icons
+        }
+
+        // ==========================================
+        // II. PRECISION STOPWATCH LOGIC (Laps)
+        // ==========================================
+        let swInterval, swTime = 0, swRunning = false;
+        let lapCount = 0;
+
+        function toggleStopwatch() {
+            const btn = document.getElementById('sw-btn');
+            const resetBtn = document.getElementById('sw-reset-btn');
+            const lapBtn = document.getElementById('sw-lap-btn');
+
+            if (!swRunning) {
+                // Start Stopwatch loop (Runs every 10ms for high precision)
+                swRunning = true;
+                btn.innerText = 'STOP';
+                btn.style.background = '#e7bc91'; // Slight hover shade for stop
+                resetBtn.style.display = 'none';
+                lapBtn.style.display = 'block';
+                
+                swInterval = setInterval(() => {
+                    swTime += 10;
+                    updateStopwatchDisplay();
+                }, 10);
+            } else {
+                // Stop
+                clearInterval(swInterval);
+                swRunning = false;
+                btn.innerText = 'RESUME';
+                btn.style.background = 'var(--accent)';
+                resetBtn.style.display = 'block';
+                lapBtn.style.display = 'none';
+            }
+        }
+
+        // Calculates MM:SS.ms format efficiently
+        function updateStopwatchDisplay() {
+            let ms = Math.floor((swTime % 1000) / 10);
+            let sec = Math.floor((swTime / 1000) % 60);
+            let min = Math.floor(swTime / 60000);
+            document.getElementById('sw-display').innerText = `${min.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}.${ms.toString().padStart(2,'0')}`;
+        }
+
+        // Saves current time stamp in a scrollable list
+        function recordLap() {
+            lapCount++;
+            const currentDisplay = document.getElementById('sw-display').innerText;
+            const lapList = document.getElementById('lap-container');
+            const lapItem = document.createElement('div');
+            lapItem.className = 'list-item';
+            lapItem.style.padding = '12px 20px'; // Slimmer laps
+            lapItem.innerHTML = `<span style="color:var(--text-dim)">Lap ${lapCount}</span><span style="font-weight:600">${currentDisplay}</span>`;
+            lapList.prepend(lapItem); // Newest lap at the top
+        }
+
+        function resetStopwatch() {
+            clearInterval(swInterval);
+            swRunning = false;
+            swTime = 0;
+            lapCount = 0;
+            document.getElementById('sw-display').innerText = "00:00.00";
+            document.getElementById('sw-btn').innerText = 'START';
+            document.getElementById('lap-container').innerHTML = '';
+            document.getElementById('sw-reset-btn').style.display = 'block';
+            document.getElementById('sw-lap-btn').style.display = 'none';
+        }
+
+        // ==========================================
+        // III. CHANGEABLE TIMER LOGIC
+        // ==========================================
+        let tmInterval, tmTotalSeconds = 0, tmRunning = false;
+
+        function toggleTimer() {
+            const btn = document.getElementById('tm-btn');
+            const setupDiv = document.getElementById('timer-setup');
+            const displayDiv = document.getElementById('timer-running');
+
+            if (!tmRunning) {
+                // Start
+                if (tmTotalSeconds <= 0) {
+                    // Pull values from inputs and convert to total seconds
+                    const m = parseInt(document.getElementById('input-min').value) || 0;
+                    const s = parseInt(document.getElementById('input-sec').value) || 0;
+                    tmTotalSeconds = (m * 60) + s;
+                }
+                
+                if (tmTotalSeconds <= 0) return; // Prevent zero start
+
+                tmRunning = true;
+                btn.innerText = 'PAUSE';
+                setupDiv.style.display = 'none';
+                displayDiv.style.display = 'block';
+
+                tmInterval = setInterval(() => {
+                    tmTotalSeconds--;
+                    updateTimerDisplay();
+                    if (tmTotalSeconds <= 0) {
+                        clearInterval(tmInterval);
+                        resetTimer();
+                        alert("Time is up! Breathe.");
+                    }
+                }, 1000);
+            } else {
+                // Pause
+                clearInterval(tmInterval);
+                tmRunning = false;
+                btn.innerText = 'RESUME';
+            }
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(tmTotalSeconds / 60);
+            const s = tmTotalSeconds % 60;
+            document.getElementById('tm-display').innerText = `${m}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function resetTimer() {
+            clearInterval(tmInterval);
+            tmRunning = false;
+            tmTotalSeconds = 0;
+            document.getElementById('tm-btn').innerText = 'START';
+            document.getElementById('timer-setup').style.display = 'block';
+            document.getElementById('timer-running').style.display = 'none';
+            document.getElementById('input-min').value = "25";
+            document.getElementById('input-sec').value = "00";
+        }
+
+        // ==========================================
+        // CORE OPERATIONAL LOOPS (Real-time updates)
+        // ==========================================
+        
+        // This runs constantly to update local time and world clock values every second
+        setInterval(() => {
+            const now = new Date();
+            // Local Main Display
+            document.getElementById('local-time').innerText = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12: false});
+            document.getElementById('local-date').innerText = now.toLocaleDateString([], {weekday:'long', month:'short', day:'numeric'});
+            // Update all background world clock values
+            renderClocks();
+        }, 1000);
+        
+        // Initial execution on load
+        renderClocks();
+
+        // ==========================================
+        // PWA SERVICE WORKER REGISTRATION
+        // ==========================================
+        // This is critical to solve your lagging and full-screen issues.
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('MEDA Service Worker Registered.'))
+                    .catch(err => console.log('PWA Service Worker Failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
